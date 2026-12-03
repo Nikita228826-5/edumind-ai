@@ -1,0 +1,33 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduMind AI</title>
+</head>
+<body>
+    <h1>EduMind AI</h1>
+    <p>Твой умный помощник в обучении</p>
+
+    <input type="text" id="question" placeholder="Введи свой пример">
+    <button onclick="solve()">Объяснить</button>
+
+    <div id="answer"></div>
+
+    <script>
+        async function solve() {
+            const question = document.getElementById("question").value;
+
+            const response = await fetch("/solve", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question})
+            });
+
+            const data = await response.json();
+            document.getElementById("answer").innerText = data.answer;
+        }
+    </script>
+</body>
+</html>
