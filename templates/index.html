@@ -7,6 +7,7 @@
 
 <title>EduMind AI</title>
 
+<!-- MathJax: красивые математические формулы -->
 <script>
 window.MathJax = {
     tex: {
@@ -15,11 +16,20 @@ window.MathJax = {
     },
     options: {
         skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    },
+    startup: {
+        typeset: false
     }
 };
 </script>
 
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<!-- Markdown: форматирование текста -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<!-- DOMPurify: защита при отображении HTML -->
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -240,6 +250,62 @@ button.solve:disabled {
     overflow-wrap: anywhere;
 }
 
+/* Markdown оформление */
+.result-text h1,
+.result-text h2,
+.result-text h3 {
+    color: #d8b4fe;
+    letter-spacing: normal;
+    margin: 22px 0 12px;
+    font-size: 18px;
+}
+
+.result-text p {
+    margin: 12px 0;
+}
+
+.result-text strong {
+    color: #e9d5ff;
+    font-weight: 700;
+}
+
+.result-text ul,
+.result-text ol {
+    padding-left: 25px;
+    margin: 12px 0;
+}
+
+.result-text li {
+    margin: 8px 0;
+}
+
+.result-text blockquote {
+    border-left: 3px solid #a855f7;
+    padding-left: 14px;
+    color: #c4b5fd;
+    margin: 14px 0;
+}
+
+.result-text hr {
+    border: 0;
+    border-top: 1px solid #ffffff18;
+    margin: 20px 0;
+}
+
+.result-text code {
+    background: #261638;
+    padding: 3px 6px;
+    border-radius: 5px;
+    color: #e9d5ff;
+}
+
+.result-text pre {
+    background: #0b0712;
+    padding: 15px;
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
 .result-text mjx-container {
     color: #f3e8ff !important;
 }
@@ -382,6 +448,29 @@ function chooseSubject(button, subject) {
     selectedSubject = subject;
 }
 
+async function renderAnswer(text) {
+    const answer = document.getElementById("answer");
+
+    // Удаляем прошлую обработку формул MathJax
+    if (window.MathJax && MathJax.typesetClear) {
+        MathJax.typesetClear([answer]);
+    }
+
+    // Markdown преобразуется в HTML и очищается от опасного кода
+    const markdownHTML = marked.parse(text);
+    answer.innerHTML = DOMPurify.sanitize(markdownHTML);
+
+    // Ждём загрузки MathJax
+    if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
+        await MathJax.startup.promise;
+    }
+
+    // Красиво отображаем математические формулы
+    if (window.MathJax && MathJax.typesetPromise) {
+        await MathJax.typesetPromise([answer]);
+    }
+}
+
 async function solve() {
     const question = document.getElementById("question").value.trim();
     const btn = document.getElementById("solveBtn");
@@ -417,15 +506,12 @@ async function solve() {
             throw new Error(data.answer || "Ошибка сервера");
         }
 
-        // Безопасно отображаем текст и математические формулы.
-        answer.textContent = data.answer;
-
-        // MathJax преобразует формулы в красивое отображение.
-        await MathJax.typesetPromise([answer]);
+        // Отображаем ответ с Markdown и MathJax
+        await renderAnswer(data.answer || "Нейросеть вернула пустой ответ.");
 
     } catch (error) {
         answer.textContent =
-            "Не удалось получить объяснение.\n" +
+            "Не удалось получить объяснение.\n\n" +
             error.message;
     }
 
