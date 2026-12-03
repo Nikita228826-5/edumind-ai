@@ -2,32 +2,381 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EduMind AI</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduMind AI</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #090610;
+    --panel: #120b20;
+    --purple: #a855f7;
+    --violet: #7c3aed;
+    --text: #f5f0ff;
+    --muted: #9385ad;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Inter, sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(ellipse at 50% 0%, #30104e 0%, transparent 50%),
+        radial-gradient(ellipse at 100% 100%, #190c35 0%, transparent 45%),
+        var(--bg);
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 22px 7%;
+    border-bottom: 1px solid #ffffff0b;
+}
+
+.logo {
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+.logo span {
+    color: #c084fc;
+    text-shadow: 0 0 18px #a855f7;
+}
+
+.status {
+    color: #c4b5fd;
+    font-size: 12px;
+    background: #8b5cf61c;
+    border: 1px solid #8b5cf640;
+    padding: 9px 13px;
+    border-radius: 30px;
+}
+
+main {
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 70px 20px 40px;
+}
+
+.hero {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.icon {
+    width: 75px;
+    height: 75px;
+    margin: 0 auto 25px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 34px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, #7c3aed, #c026d3);
+    box-shadow: 0 0 35px #9333ea70;
+}
+
+h1 {
+    font-size: clamp(30px, 6vw, 48px);
+    margin: 0 0 15px;
+    letter-spacing: -2px;
+}
+
+h1 span {
+    color: #c084fc;
+    text-shadow: 0 0 25px #a855f750;
+}
+
+.subtitle {
+    color: var(--muted);
+    line-height: 1.7;
+    font-size: 14px;
+}
+
+.section-title {
+    color: #c4b5fd;
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+.subjects {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.subject {
+    padding: 18px 8px;
+    border-radius: 16px;
+    background: #ffffff05;
+    border: 1px solid #ffffff12;
+    color: var(--text);
+    cursor: pointer;
+    transition: .25s;
+    font-family: inherit;
+}
+
+.subject .emoji {
+    display: block;
+    font-size: 25px;
+    margin-bottom: 10px;
+}
+
+.subject:hover,
+.subject.active {
+    border-color: #a855f7;
+    background: #a855f718;
+    box-shadow: 0 0 20px #9333ea20;
+    transform: translateY(-2px);
+}
+
+.subject.active {
+    color: #d8b4fe;
+}
+
+.input-box {
+    background: #140d20;
+    border: 1px solid #6d28d940;
+    border-radius: 23px;
+    padding: 20px;
+    box-shadow: 0 0 35px #7c3aed0c;
+}
+
+textarea {
+    width: 100%;
+    min-height: 115px;
+    resize: vertical;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+    font: inherit;
+    font-size: 15px;
+}
+
+textarea::placeholder {
+    color: #796b91;
+}
+
+.input-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.hint {
+    font-size: 12px;
+    color: #796b91;
+}
+
+button.solve {
+    padding: 13px 22px;
+    border: none;
+    border-radius: 13px;
+    color: white;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    background: linear-gradient(135deg, #9333ea, #7c3aed);
+    box-shadow: 0 0 20px #9333ea40;
+    transition: .25s;
+}
+
+button.solve:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 30px #9333ea80;
+}
+
+button.solve:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+.result {
+    display: none;
+    margin-top: 25px;
+    padding: 25px;
+    border: 1px solid #a855f740;
+    background: #140d20;
+    border-radius: 20px;
+    box-shadow: 0 0 30px #9333ea12;
+}
+
+.result-title {
+    font-weight: 700;
+    color: #d8b4fe;
+    margin-bottom: 20px;
+}
+
+.result-text {
+    white-space: pre-wrap;
+    line-height: 1.85;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+footer {
+    text-align: center;
+    padding: 30px;
+    color: #5e5273;
+    font-size: 12px;
+}
+
+@media (max-width: 550px) {
+    main {
+        padding-top: 45px;
+    }
+
+    .subjects {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    header {
+        padding: 18px 5%;
+    }
+
+    .input-bottom {
+        align-items: flex-end;
+    }
+
+    .hint {
+        max-width: 130px;
+    }
+}
+</style>
 </head>
+
 <body>
-    <h1>EduMind AI</h1>
-    <p>Твой умный помощник в обучении</p>
 
-    <input type="text" id="question" placeholder="Введи свой пример">
-    <button onclick="solve()">Объяснить</button>
+<header>
+    <div class="logo">EduMind <span>AI</span></div>
+    <div class="status">✦ AI онлайн</div>
+</header>
 
-    <div id="answer"></div>
+<main>
 
-    <script>
-        async function solve() {
-            const question = document.getElementById("question").value;
+    <div class="hero">
+        <div class="icon">🧠</div>
+        <h1>Учись <span>умнее</span></h1>
+        <div class="subtitle">
+            Твой персональный ИИ-помощник.<br>
+            Разбирайся в сложном простыми словами.
+        </div>
+    </div>
 
-            const response = await fetch("/solve", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({question})
-            });
+    <div class="section-title">Выбери предмет</div>
 
-            const data = await response.json();
-            document.getElementById("answer").innerText = data.answer;
+    <div class="subjects">
+        <button class="subject active" onclick="chooseSubject(this, 'Математика')">
+            <span class="emoji">📐</span>Математика
+        </button>
+
+        <button class="subject" onclick="chooseSubject(this, 'Физика')">
+            <span class="emoji">⚡</span>Физика
+        </button>
+
+        <button class="subject" onclick="chooseSubject(this, 'Химия')">
+            <span class="emoji">🧪</span>Химия
+        </button>
+
+        <button class="subject" onclick="chooseSubject(this, 'Русский язык')">
+            <span class="emoji">📖</span>Русский язык
+        </button>
+    </div>
+
+    <div class="input-box">
+        <textarea id="question"
+        placeholder="Напиши пример или задание...&#10;Например: 2x + 6 = 14"></textarea>
+
+        <div class="input-bottom">
+            <div class="hint">✦ Объяснение по шагам</div>
+            <button class="solve" id="solveBtn" onclick="solve()">
+                ✨ Объяснить
+            </button>
+        </div>
+    </div>
+
+    <div class="result" id="result">
+        <div class="result-title">✦ Разбор задания</div>
+        <div class="result-text" id="answer"></div>
+    </div>
+
+</main>
+
+<footer>
+    EduMind AI · Учись понимать, а не запоминать
+</footer>
+
+<script>
+let selectedSubject = "Математика";
+
+function chooseSubject(button, subject) {
+    document.querySelectorAll(".subject").forEach(item => {
+        item.classList.remove("active");
+    });
+
+    button.classList.add("active");
+    selectedSubject = subject;
+}
+
+async function solve() {
+    const question = document.getElementById("question").value.trim();
+    const btn = document.getElementById("solveBtn");
+    const result = document.getElementById("result");
+    const answer = document.getElementById("answer");
+
+    if (!question) {
+        answer.textContent = "Сначала введи задание.";
+        result.style.display = "block";
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "⏳ Думаю...";
+    result.style.display = "block";
+    answer.textContent = "Нейросеть разбирает задание...";
+
+    try {
+        const response = await fetch("/solve", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                question: "Предмет: " + selectedSubject +
+                ". Объясни задание: " + question
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.answer || "Ошибка сервера");
         }
-    </script>
+
+        answer.textContent = data.answer;
+
+    } catch (error) {
+        answer.textContent =
+            "Не удалось получить объяснение.\n" +
+            error.message;
+    }
+
+    btn.disabled = false;
+    btn.textContent = "✨ Объяснить";
+}
+</script>
+
 </body>
 </html>
