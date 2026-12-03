@@ -4,14 +4,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>EduMind AI</title>
+
+<script>
+window.MathJax = {
+    tex: {
+        inlineMath: [['\\(', '\\)'], ['$', '$']],
+        displayMath: [['\\[', '\\]'], ['$$', '$$']]
+    },
+    options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    }
+};
+</script>
+
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
     --bg: #090610;
-    --panel: #120b20;
+    --panel: #140d20;
     --purple: #a855f7;
     --violet: #7c3aed;
     --text: #f5f0ff;
@@ -220,10 +235,19 @@ button.solve:disabled {
 }
 
 .result-text {
-    white-space: pre-wrap;
     line-height: 1.85;
     font-size: 15px;
     overflow-wrap: anywhere;
+}
+
+.result-text mjx-container {
+    color: #f3e8ff !important;
+}
+
+.result-text mjx-container[display="true"] {
+    margin: 15px 0 !important;
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 footer {
@@ -253,6 +277,10 @@ footer {
     .hint {
         max-width: 130px;
     }
+
+    .result {
+        padding: 18px;
+    }
 }
 </style>
 </head>
@@ -268,7 +296,9 @@ footer {
 
     <div class="hero">
         <div class="icon">🧠</div>
+
         <h1>Учись <span>умнее</span></h1>
+
         <div class="subtitle">
             Твой персональный ИИ-помощник.<br>
             Разбирайся в сложном простыми словами.
@@ -278,38 +308,60 @@ footer {
     <div class="section-title">Выбери предмет</div>
 
     <div class="subjects">
-        <button class="subject active" onclick="chooseSubject(this, 'Математика')">
-            <span class="emoji">📐</span>Математика
+
+        <button class="subject active"
+        onclick="chooseSubject(this, 'Математика')">
+            <span class="emoji">📐</span>
+            Математика
         </button>
 
-        <button class="subject" onclick="chooseSubject(this, 'Физика')">
-            <span class="emoji">⚡</span>Физика
+        <button class="subject"
+        onclick="chooseSubject(this, 'Физика')">
+            <span class="emoji">⚡</span>
+            Физика
         </button>
 
-        <button class="subject" onclick="chooseSubject(this, 'Химия')">
-            <span class="emoji">🧪</span>Химия
+        <button class="subject"
+        onclick="chooseSubject(this, 'Химия')">
+            <span class="emoji">🧪</span>
+            Химия
         </button>
 
-        <button class="subject" onclick="chooseSubject(this, 'Русский язык')">
-            <span class="emoji">📖</span>Русский язык
+        <button class="subject"
+        onclick="chooseSubject(this, 'Русский язык')">
+            <span class="emoji">📖</span>
+            Русский язык
         </button>
+
     </div>
 
     <div class="input-box">
+
         <textarea id="question"
         placeholder="Напиши пример или задание...&#10;Например: 2x + 6 = 14"></textarea>
 
         <div class="input-bottom">
-            <div class="hint">✦ Объяснение по шагам</div>
+
+            <div class="hint">
+                ✦ Объяснение по шагам
+            </div>
+
             <button class="solve" id="solveBtn" onclick="solve()">
                 ✨ Объяснить
             </button>
+
         </div>
+
     </div>
 
     <div class="result" id="result">
-        <div class="result-title">✦ Разбор задания</div>
+
+        <div class="result-title">
+            ✦ Разбор задания
+        </div>
+
         <div class="result-text" id="answer"></div>
+
     </div>
 
 </main>
@@ -365,7 +417,11 @@ async function solve() {
             throw new Error(data.answer || "Ошибка сервера");
         }
 
+        // Безопасно отображаем текст и математические формулы.
         answer.textContent = data.answer;
+
+        // MathJax преобразует формулы в красивое отображение.
+        await MathJax.typesetPromise([answer]);
 
     } catch (error) {
         answer.textContent =
