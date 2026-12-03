@@ -7,7 +7,6 @@
 
 <title>EduMind AI</title>
 
-<!-- MathJax: красивые математические формулы -->
 <script>
 window.MathJax = {
     tex: {
@@ -24,11 +23,7 @@ window.MathJax = {
 </script>
 
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-
-<!-- Markdown: форматирование текста -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-<!-- DOMPurify: защита при отображении HTML -->
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 
 <style>
@@ -250,7 +245,6 @@ button.solve:disabled {
     overflow-wrap: anywhere;
 }
 
-/* Markdown оформление */
 .result-text h1,
 .result-text h2,
 .result-text h3 {
@@ -451,21 +445,54 @@ function chooseSubject(button, subject) {
 async function renderAnswer(text) {
     const answer = document.getElementById("answer");
 
-    // Удаляем прошлую обработку формул MathJax
+    // Очищаем старую обработку MathJax
     if (window.MathJax && MathJax.typesetClear) {
         MathJax.typesetClear([answer]);
     }
 
-    // Markdown преобразуется в HTML и очищается от опасного кода
-    const markdownHTML = marked.parse(text);
-    answer.innerHTML = DOMPurify.sanitize(markdownHTML);
+    // Преобразуем математические выражения в квадратных скобках
+    // в формат, который понимает MathJax.
+    const formulas = [];
 
-    // Ждём загрузки MathJax
+    text = text.replace(/\[([^\[\]\n]+)\]/g, function(match, formula) {
+        const trimmed = formula.trim();
+
+        // Проверяем, похоже ли содержимое скобок на формулу
+        const isMath =
+            /\\(?:frac|times|cdot|sqrt|div|pi|sum|int|leq|geq|neq|approx|left|right|text|mathrm|overline|mathbf)/.test(trimmed)
+            || /[=+\-×÷]/.test(trimmed)
+            || /[0-9][a-zA-Z]|[a-zA-Z][0-9]/.test(trimmed);
+
+        if (!isMath) {
+            return match;
+        }
+
+        const placeholder = "EDUMATHFORMULA" + formulas.length + "END";
+        formulas.push("\\(" + trimmed + "\\)");
+
+        return placeholder;
+    });
+
+    // Markdown форматирование
+    let html = marked.parse(text);
+
+    // Возвращаем формулы в HTML
+    formulas.forEach((formula, index) => {
+        html = html.replace(
+            "EDUMATHFORMULA" + index + "END",
+            formula
+        );
+    });
+
+    // Безопасное отображение результата
+    answer.innerHTML = DOMPurify.sanitize(html);
+
+    // Ждём запуска MathJax
     if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
         await MathJax.startup.promise;
     }
 
-    // Красиво отображаем математические формулы
+    // Отрисовываем математические формулы
     if (window.MathJax && MathJax.typesetPromise) {
         await MathJax.typesetPromise([answer]);
     }
@@ -506,17 +533,16 @@ async function solve() {
             throw new Error(data.answer || "Ошибка сервера");
         }
 
-        // Отображаем ответ с Markdown и MathJax
         await renderAnswer(data.answer || "Нейросеть вернула пустой ответ.");
 
     } catch (error) {
         answer.textContent =
             "Не удалось получить объяснение.\n\n" +
             error.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Объяснить";
     }
-
-    btn.disabled = false;
-    btn.textContent = "✨ Объяснить";
 }
 </script>
 
