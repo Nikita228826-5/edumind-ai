@@ -4,26 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>EduMind AI</title>
 
-<!-- MathJax: красивое отображение формул -->
-<script>
-window.MathJax = {
-    tex: {
-        inlineMath: [['\\(', '\\)'], ['$','$']],
-        displayMath: [['\\[', '\\]'], ['$$', '$$']]
-    },
-    options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
-    },
-    startup: {
-        typeset: false
-    }
-};
-</script>
-
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 
@@ -245,6 +227,7 @@ button.solve:disabled {
     font-size: 16px;
     overflow-wrap: anywhere;
     color: #eee7fa;
+    white-space: normal;
 }
 
 .result-text h1,
@@ -305,23 +288,6 @@ button.solve:disabled {
     padding: 15px;
     border-radius: 12px;
     overflow-x: auto;
-}
-
-.result-text mjx-container {
-    color: #f3e8ff !important;
-}
-
-.result-text mjx-container[display="true"] {
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-    margin: 16px 0 !important;
-    padding: 12px 16px;
-    border-radius: 12px;
-    background: #0d0817;
-    border: 1px solid #ffffff0d;
-    overflow-x: auto;
-    overflow-y: hidden;
 }
 
 footer {
@@ -456,103 +422,14 @@ function chooseSubject(button, subject) {
     selectedSubject = subject;
 }
 
-// Рендеринг ответа с поддержкой Markdown и LaTeX
-async function renderAnswer(text) {
+// Отображение ответа.
+// MathJax и LaTeX полностью убраны.
+function renderAnswer(text) {
     const answer = document.getElementById("answer");
 
-    if (window.MathJax && MathJax.typesetClear) {
-        MathJax.typesetClear([answer]);
-    }
+    const html = marked.parse(text || "Нейросеть вернула пустой ответ.");
 
-    const formulas = [];
-
-    function protectFormula(formula, display = false) {
-        const placeholder = "EDUMATHFORMULA" + formulas.length + "END";
-
-        formulas.push(
-            display
-                ? "\\\\[" + formula.trim() + "\\\\]"
-                : "\\\\(" + formula.trim() + "\\\\)"
-        );
-
-        return placeholder;
-    }
-
-    // Защищаем LaTeX формулы в квадратных скобках \[...\]
-    text = text.replace(/\\\[([\s\S]*?)\\\]/g, function(match, formula) {
-        return protectFormula(formula, true);
-    });
-
-    // Защищаем $$...$$
-    text = text.replace(/\$\$([\s\S]*?)\$\$/g, function(match, formula) {
-        return protectFormula(formula, true);
-    });
-
-    // Защищаем \(...\)
-    text = text.replace(/\\\(([\s\S]*?)\\\)/g, function(match, formula) {
-        return protectFormula(formula);
-    });
-
-    // Защищаем $...$
-    text = text.replace(/(?<!\$)\$([^$\n]+)\$(?!\$)/g, function(match, formula) {
-        return protectFormula(formula);
-    });
-
-    // Преобразуем формулы в обычных квадратных скобках
-    text = text.replace(/\[([^\[\]\n]+)\]/g, function(match, formula) {
-        const f = formula.trim();
-
-        const looksMath =
-            /\\(?:frac|times|cdot|sqrt|div|pi|sum|int|leq|geq|neq|approx|left|right|text|mathrm|overline|mathbf)/.test(f) ||
-            /[=+\-×÷]/.test(f) ||
-            /\d\s*[a-zA-Z]|[a-zA-Z]\s*\d/.test(f);
-
-        if (looksMath) {
-            return protectFormula(f, true);
-        }
-
-        return match;
-    });
-
-    // Преобразуем формулы в круглых скобках, например (x = 4)
-    text = text.replace(/\(([^()\n]{1,140})\)/g, function(match, formula) {
-        const f = formula.trim();
-
-        const looksMath =
-            /[=<>±×÷]/.test(f) ||
-            /\\(?:frac|sqrt|times|cdot|div|pi|leq|geq|neq)/.test(f) ||
-            /\d\s*[a-zA-Z]|[a-zA-Z]\s*=\s*\d/.test(f);
-
-        if (looksMath) {
-            return protectFormula(f);
-        }
-
-        return match;
-    });
-
-    // Markdown
-    let html = marked.parse(text);
-
-    // Возвращаем защищённые математические формулы
-    formulas.forEach(function(formula, index) {
-        html = html.replaceAll(
-            "EDUMATHFORMULA" + index + "END",
-            formula
-        );
-    });
-
-    // Безопасный HTML
     answer.innerHTML = DOMPurify.sanitize(html);
-
-    // Ожидаем загрузки MathJax
-    if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
-        await MathJax.startup.promise;
-    }
-
-    // Рендерим математические выражения
-    if (window.MathJax && MathJax.typesetPromise) {
-        await MathJax.typesetPromise([answer]);
-    }
 }
 
 async function solve() {
@@ -583,50 +460,54 @@ async function solve() {
                     "Предмет: " + selectedSubject + ".\n\n" +
 
                     "Ты — профессиональный школьный учитель. " +
-                    "Решай задания строго в стандартном школьном формате на русском языке.\n\n" +
+                    "Решай задания в стандартном школьном формате на русском языке.\n\n" +
 
-                    "ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА:\n" +
+                    "ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА ОФОРМЛЕНИЯ:\n\n" +
 
-                    "1. Не используй разговорные и странные фразы. " +
-                    "Например, запрещено писать «убираем лишний член».\n" +
+                    "1. Пиши решение обычным текстом. " +
+                    "Не используй LaTeX, MathJax, математические команды или специальные формулы.\n\n" +
 
-                    "2. Используй стандартные школьные формулировки: " +
+                    "2. Дроби записывай через обычную косую черту: " +
+                    "1/2, 3/4, 8/2.\n\n" +
+
+                    "3. Деление записывай через двоеточие: " +
+                    "6 : 2 = 3, 10 : 5 = 2.\n\n" +
+
+                    "4. Умножение записывай через знак ·: " +
+                    "2 · 4 = 8.\n\n" +
+
+                    "5. Не используй странные разговорные выражения. " +
+                    "Например, не пиши «убираем лишний член».\n\n" +
+
+                    "6. Используй стандартные школьные фразы: " +
                     "«Вычтем 6 из обеих частей уравнения», " +
                     "«Разделим обе части уравнения на 2», " +
-                    "«Перенесём число в правую часть с противоположным знаком».\n" +
+                    "«Перенесём число в правую часть с противоположным знаком».\n\n" +
 
-                    "3. Каждое математическое действие показывай с новой строки.\n" +
+                    "7. Каждый математический переход пиши с новой строки.\n\n" +
 
-                    "4. Формулы оформляй через LaTeX. " +
-                    "Для отдельной строки используй \\[ ... \\], " +
-                    "для формулы внутри текста используй \\( ... \\).\n" +
-
-                    "5. Не оборачивай математические выражения в обычные круглые или квадратные скобки.\n" +
-
-                    "6. Не используй лишние объяснения, эмодзи и декоративные символы в решении.\n" +
-
-                    "7. Для математических уравнений соблюдай такой формат:\n\n" +
+                    "8. Для математических уравнений используй такой образец:\n\n" +
 
                     "**Решение:**\n\n" +
-                    "\\[2x + 6 = 14\\]\n\n" +
+                    "2x + 6 = 14\n\n" +
                     "Вычтем 6 из обеих частей уравнения:\n\n" +
-                    "\\[2x = 14 - 6\\]\n\n" +
-                    "\\[2x = 8\\]\n\n" +
+                    "2x = 14 - 6\n\n" +
+                    "2x = 8\n\n" +
                     "Разделим обе части уравнения на 2:\n\n" +
-                    "\\[x = \\frac{8}{2}\\]\n\n" +
-                    "\\[x = 4\\]\n\n" +
+                    "x = 8 : 2\n\n" +
+                    "x = 4\n\n" +
                     "**Проверка:**\n\n" +
-                    "Подставим \\(x = 4\\) в исходное уравнение:\n\n" +
-                    "\\[2 \\cdot 4 + 6 = 8 + 6 = 14\\]\n\n" +
+                    "Подставим x = 4 в исходное уравнение:\n\n" +
+                    "2 · 4 + 6 = 8 + 6 = 14\n\n" +
                     "Равенство верно.\n\n" +
-                    "**Ответ:** \\(x = 4\\)\n\n" +
+                    "**Ответ: x = 4**\n\n" +
 
                     "Этот пример является только образцом оформления. " +
-                    "Реши именно то задание, которое прислал ученик. " +
-                    "Не копируй числа из образца, если они отличаются.\n\n" +
+                    "Реши именно задание ученика, не копируй числа из примера.\n\n" +
 
-                    "Для других предметов используй соответствующий стандартный школьный формат. " +
-                    "Не придумывай условия, если их нет.\n\n" +
+                    "Для других предметов используй стандартный школьный формат. " +
+                    "Не добавляй лишние объяснения, эмодзи и декоративные символы. " +
+                    "Будь точным, понятным и последовательным.\n\n" +
 
                     "Задание ученика:\n" + question
             })
@@ -638,7 +519,7 @@ async function solve() {
             throw new Error(data.answer || "Ошибка сервера");
         }
 
-        await renderAnswer(data.answer || "Нейросеть вернула пустой ответ.");
+        renderAnswer(data.answer || "Нейросеть вернула пустой ответ.");
 
     } catch (error) {
         answer.textContent =
