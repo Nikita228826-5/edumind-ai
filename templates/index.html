@@ -532,57 +532,87 @@ function chooseSubject(button, subject) {
 }
 
 /*
- * Подготовка математических формул.
- * Поддерживает квадратные скобки [формула],
- * круглые скобки (формула), Unicode-корни и логарифмы.
+ * Защита кодовых блоков.
  */
+function protectCode(text) {
+  const blocks = [];
 
-function prepareMath(text) {
-  let source = String(text || "");
-
-  const codeBlocks = [];
-
-  // Временно сохраняем кодовые блоки, чтобы не менять их.
-  source = source.replace(/```[\s\S]*?```|`[^`\n]*`/g, function(match) {
-    const placeholder = "MATH_CODE_" + codeBlocks.length + "_PLACEHOLDER";
-    codeBlocks.push(match);
+  text = text.replace(/```[\s\S]*?```|`[^`\n]*`/g, function(match) {
+    const placeholder = "EDUMIND_CODE_" + blocks.length + "_PLACEHOLDER";
+    blocks.push(match);
     return placeholder;
   });
 
-  // Обработка формул в квадратных скобках.
+  return {
+    text,
+    blocks
+  };
+}
+
+function restoreCode(text, blocks) {
+  return text.replace(/EDUMIND_CODE_(\d+)_PLACEHOLDER/g, function(match, index) {
+    return blocks[Number(index)] || match;
+  });
+}
+
+/*
+ * Проверяет, действительно ли содержимое является формулой.
+ */
+function isMathExpression(content) {
+  const formula = content.trim();
+
+  if (!formula || formula.length < 2) {
+    return false;
+  }
+
+  const mathCommands =
+    /\\(sqrt|frac|dfrac|tfrac|log|lg|ln|sin|cos|tan|ctg|cot|tg|cdot|times|div|pi|alpha|beta|theta|infty|pm|neq|leq|geq|approx|left|right|sum|prod|int|lim|operatorname)\b/i;
+
+  const mathSymbols =
+    /[=<>±×÷√∛π]/;
+
+  const mathStructure =
+    /(?:\d\s*[+\-*/:]\s*\d)|(?:\b(?:sqrt|frac|log|lg|sin|cos|tan|ctg|tg)\b)/i;
+
+  const mathPower =
+    /[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^\s*\(?-?\d/;
+
+  const words = formula.match(/[а-яА-ЯёЁ]{3,}/g) || [];
+
+  // Если содержимое похоже на длинное предложение, не преобразуем.
+  if (words.length > 4) {
+    return false;
+  }
+
+  return (
+    mathCommands.test(formula) ||
+    mathSymbols.test(formula) ||
+    mathStructure.test(formula) ||
+    mathPower.test(formula)
+  );
+}
+
+/*
+ * Преобразование формул в MathJax.
+ */
+function prepareMath(text) {
+  let source = String(text || "");
+
+  const protectedData = protectCode(source);
+  source = protectedData.text;
+
+  // Формулы в квадратных скобках.
   source = source.replace(/\[([^\[\]\n]+)\]/g, function(match, content) {
-    let formula = content.trim();
+    const formula = content.trim();
 
-    // Удаляем Markdown-жирность для анализа содержимого.
-    const cleanFormula = formula.replace(/\*\*/g, "").trim();
-
-    const hasMathCommands =
-      /\\(sqrt|frac|dfrac|tfrac|log|lg|ln|sin|cos|tan|ctg|cot|tg|cdot|times|div|pi|alpha|beta|theta|infty|pm|neq|leq|geq|approx|left|right|sum|prod|int|lim)\b/i.test(cleanFormula);
-
-    const hasMathSymbols =
-      /[=<>±×÷√∛π]/.test(cleanFormula);
-
-    const hasPowers =
-      /[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^\s*\(?-?\d/.test(cleanFormula);
-
-    const hasMathStructure =
-      /(?:\d\s*[+\-*/:]\s*\d)|(?:\b(?:sqrt|frac|log|lg|sin|cos|tan|ctg|tg)\b)/i.test(cleanFormula);
-
-    const words = cleanFormula.match(/[а-яА-ЯёЁ]{3,}/g) || [];
-
-    const isShortFormula = words.length <= 3;
-
-    if (
-      isShortFormula &&
-      (hasMathCommands || hasMathSymbols || hasPowers || hasMathStructure)
-    ) {
-      return "\\(" + cleanFormula + "\\)";
+    if (isMathExpression(formula)) {
+      return "\\(" + formula + "\\)";
     }
 
     return match;
   });
 
-  // Обработка формул в круглых скобках.
+  // Формулы в обычных круглых скобках.
   source = source.replace(/\(\s*([^()\n]+)\s*\)/g, function(match, content) {
     const formula = content.trim();
 
@@ -595,125 +625,146 @@ function prepareMath(text) {
       return match;
     }
 
-    const hasMathCommands =
-      /\\(sqrt|frac|dfrac|tfrac|log|lg|ln|sin|cos|tan|ctg|cot|tg|cdot|times|div|pi|alpha|beta|theta|infty|pm|neq|leq|geq|approx|left|right|sum|prod|int|lim)\b/i.test(formula);
-
-    const hasMathSymbols =
-      /[=<>±×÷√∛π]/.test(formula);
-
-    const hasMathStructure =
-      /(?:\d\s*[+\-*/:]\s*\d)|(?:\b(?:sqrt|frac|log|lg|sin|cos|tan|ctg|tg)\b)/i.test(formula);
-
-    const words = formula.match(/[а-яА-ЯёЁ]{3,}/g) || [];
-
-    if (
-      words.length <= 3 &&
-      (hasMathCommands || hasMathSymbols || hasMathStructure)
-    ) {
+    if (isMathExpression(formula)) {
       return "\\(" + formula + "\\)";
     }
 
     return match;
   });
 
-  // Обрабатываем отдельные математические строки.
+  // Обработка формул после двоеточия.
   const lines = source.split("\n");
 
   for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
+    let line = lines[i];
 
     if (
-      trimmed.includes("\\(") ||
-      trimmed.includes("\\)") ||
-      trimmed.includes("\\[") ||
-      trimmed.includes("\\]") ||
-      trimmed.includes("$$") ||
-      trimmed.startsWith("```") ||
-      trimmed.includes("MATH_CODE_")
+      line.includes("\\(") ||
+      line.includes("\\)") ||
+      line.includes("\\[") ||
+      line.includes("\\]") ||
+      line.includes("$$") ||
+      line.includes("EDUMIND_CODE_")
     ) {
       continue;
     }
 
-    const hasMath =
-      /\\(sqrt|frac|log|lg|ln|sin|cos|tan|ctg|tg|pi|cdot|times)\b/i.test(trimmed) ||
-      /[=<>±×÷√∛π]/.test(trimmed);
+    const colonIndex = line.lastIndexOf(":");
 
-    if (!hasMath) continue;
+    if (colonIndex !== -1) {
+      const before = line.substring(0, colonIndex + 1);
+      const after = line.substring(colonIndex + 1).trim();
 
-    const words = trimmed.match(/[а-яА-ЯёЁ]{3,}/g) || [];
-
-    // Если строка короткая и математическая — отображаем как формулу.
-    if (words.length <= 3 && trimmed.length > 2) {
-      lines[i] = "\\[" + trimmed + "\\]";
+      if (isMathExpression(after)) {
+        lines[i] = before + " \\(" + after + "\\)";
+      }
     }
   }
 
   source = lines.join("\n");
 
-  // Возвращаем сохранённые кодовые блоки.
-  source = source.replace(/MATH_CODE_(\d+)_PLACEHOLDER/g, function(match, index) {
-    return codeBlocks[Number(index)] || match;
-  });
+  // Оформление самостоятельных формул.
+  const finalLines = source.split("\n");
 
-  return source;
+  for (let i = 0; i < finalLines.length; i++) {
+    const line = finalLines[i].trim();
+
+    if (
+      line.includes("\\(") ||
+      line.includes("\\)") ||
+      line.includes("\\[") ||
+      line.includes("\\]") ||
+      line.includes("$$") ||
+      line.startsWith("```") ||
+      line.includes("EDUMIND_CODE_")
+    ) {
+      continue;
+    }
+
+    if (isMathExpression(line)) {
+      const words = line.match(/[а-яА-ЯёЁ]{3,}/g) || [];
+
+      if (words.length <= 2 && line.length < 100) {
+        finalLines[i] = "\\[" + line + "\\]";
+      }
+    }
+  }
+
+  source = finalLines.join("\n");
+
+  source = normalizeMathCommands(source);
+
+  return restoreCode(source, protectedData.blocks);
 }
 
 /*
- * Преобразование Unicode математических символов
- * в команды LaTeX, которые понимает MathJax.
+ * Нормализация математических символов и команд.
+ * Важно: строки заменяются на корректные LaTeX-команды с одним слешем.
  */
+function normalizeFormula(formula) {
+  let result = formula;
 
+  // Unicode-корни.
+  result = result.replace(/∛\s*\(([^()]*)\)/g, "\\sqrt[3]{$1}");
+  result = result.replace(/√\s*\(([^()]*)\)/g, "\\sqrt{$1}");
+
+  result = result.replace(/∛\s*([a-zA-Z0-9]+)/g, "\\sqrt[3]{$1}");
+  result = result.replace(/√\s*([a-zA-Z0-9]+)/g, "\\sqrt{$1}");
+
+  // Unicode логарифмы с индексами.
+  result = result.replace(/\\?log₁₀/g, "\\log_{10}");
+  result = result.replace(/\\?log₂/g, "\\log_{2}");
+  result = result.replace(/\\?log₃/g, "\\log_{3}");
+  result = result.replace(/\\?log₄/g, "\\log_{4}");
+  result = result.replace(/\\?log₅/g, "\\log_{5}");
+
+  // Unicode степени.
+  result = result.replace(/⁰/g, "^{0}");
+  result = result.replace(/¹/g, "^{1}");
+  result = result.replace(/²/g, "^{2}");
+  result = result.replace(/³/g, "^{3}");
+  result = result.replace(/⁴/g, "^{4}");
+  result = result.replace(/⁵/g, "^{5}");
+  result = result.replace(/⁶/g, "^{6}");
+  result = result.replace(/⁷/g, "^{7}");
+  result = result.replace(/⁸/g, "^{8}");
+  result = result.replace(/⁹/g, "^{9}");
+
+  // Русские обозначения тригонометрических функций.
+  result = result.replace(/(?<!\\)\bctg\b/g, "\\operatorname{ctg}");
+  result = result.replace(/(?<!\\)\btg\b/g, "\\operatorname{tg}");
+
+  // lg и log без обратного слеша.
+  result = result.replace(/(?<!\\)\blg\b/g, "\\lg");
+  result = result.replace(/(?<!\\)\blog\b/g, "\\log");
+
+  // Символы умножения.
+  result = result.replace(/·/g, "\\cdot");
+
+  // Символ π.
+  result = result.replace(/π/g, "\\pi");
+
+  return result;
+}
+
+/*
+ * Нормализация всех уже обрамлённых формул.
+ */
 function normalizeMathCommands(text) {
   return text.replace(
     /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g,
     function(match, inlineFormula, displayFormula) {
-      let formula = inlineFormula !== undefined
+      const formula = inlineFormula !== undefined
         ? inlineFormula
         : displayFormula;
 
-      // Unicode-корни в LaTeX.
-      formula = formula.replace(/∛\(([^()]*)\)/g, "\\\\sqrt[3]{$1}");
-      formula = formula.replace(/√\(([^()]*)\)/g, "\\\\sqrt{$1}");
-      formula = formula.replace(/∛([a-zA-Z0-9]+)/g, "\\\\sqrt[3]{$1}");
-      formula = formula.replace(/√([a-zA-Z0-9]+)/g, "\\\\sqrt{$1}");
-
-      // Логарифмы с Unicode индексами.
-      formula = formula.replace(/\\log₂/g, "\\\\log_{2}");
-      formula = formula.replace(/\\log₃/g, "\\\\log_{3}");
-      formula = formula.replace(/\\log₄/g, "\\\\log_{4}");
-      formula = formula.replace(/\\log₅/g, "\\\\log_{5}");
-      formula = formula.replace(/\\log₁₀/g, "\\\\log_{10}");
-
-      formula = formula.replace(/log₂/g, "\\\\log_{2}");
-      formula = formula.replace(/log₃/g, "\\\\log_{3}");
-      formula = formula.replace(/log₄/g, "\\\\log_{4}");
-      formula = formula.replace(/log₅/g, "\\\\log_{5}");
-      formula = formula.replace(/log₁₀/g, "\\\\log_{10}");
-
-      // Unicode степени.
-      formula = formula.replace(/⁰/g, "^{0}");
-      formula = formula.replace(/¹/g, "^{1}");
-      formula = formula.replace(/²/g, "^{2}");
-      formula = formula.replace(/³/g, "^{3}");
-      formula = formula.replace(/⁴/g, "^{4}");
-      formula = formula.replace(/⁵/g, "^{5}");
-      formula = formula.replace(/⁶/g, "^{6}");
-      formula = formula.replace(/⁷/g, "^{7}");
-      formula = formula.replace(/⁸/g, "^{8}");
-      formula = formula.replace(/⁹/g, "^{9}");
-
-      // Тригонометрические функции в русской записи.
-      formula = formula.replace(/(?<!\\)\bctg\b/g, "\\\\operatorname{ctg}");
-      formula = formula.replace(/(?<!\\)\btg\b/g, "\\\\operatorname{tg}");
-
-      // lg без обратного слеша.
-      formula = formula.replace(/(?<!\\)\blg\b/g, "\\\\lg");
+      const normalized = normalizeFormula(formula);
 
       if (inlineFormula !== undefined) {
-        return "\\(" + formula + "\\)";
+        return "\\(" + normalized + "\\)";
       }
 
-      return "\\[" + formula + "\\]";
+      return "\\[" + normalized + "\\]";
     }
   );
 }
@@ -730,8 +781,6 @@ async function renderAnswer(text) {
   let preparedText = prepareMath(
     text || "Нейросеть вернула пустой ответ."
   );
-
-  preparedText = normalizeMathCommands(preparedText);
 
   const safeHtml = DOMPurify.sanitize(marked.parse(preparedText));
 
