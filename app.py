@@ -1,3 +1,67 @@
+import os
+import re
+import base64
+from flask import Flask, request, jsonify, render_template
+from groq import Groq
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 9 * 1024 * 1024  # запрос не больше 9 МБ
+
+API_KEY = os.getenv("GROQ_API_KEY")
+if not API_KEY:
+    raise RuntimeError(
+        "Не найдена переменная окружения GROQ_API_KEY. "
+        "Добавь API-ключ Groq в настройки сервера."
+    )
+
+client = Groq(api_key=API_KEY, timeout=90.0, max_retries=2)
+MODEL = "openai/gpt-oss-20b"
+VISION_MODEL = "qwen/qwen3.8-27b"
+MAX_IMAGE_SIZE = 8 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+SYSTEM_PROMPT = r"""
+Ты EduMind AI — школьный образовательный помощник. Решай задания на русском языке, понятно и в привычном школьном формате.
+
+ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА:
+- Сразу начинай с решения или ответа по заданию. Не здоровайся и не пиши вступления вроде «Привет», «Здравствуйте», «Я EduMind AI», «Конечно, помогу», «Давайте разберёмся».
+- Для вычислений и уравнений используй стандартные короткие шаги, поясняя каждое действие одной фразой.
+- Не добавляй длинные рассуждения и лишние разделы.
+- Не придумывай условия. Если фото неразборчиво, сообщи конкретно, что именно не удалось прочитать.
+- В математике деление записывай двоеточием, например 6 : 2. Умножение в обычном тексте записывай как · или *, в формулах — \cdot.
+- Если показываешь дроби в математических формулах, используй \frac{1}{2}. В обычном тексте допустимо писать 1/2.
+- Формулы для MathJax обязательно оформляй корректными delimiters: inline \( ... \), отдельной строкой \[ ... \]. Не оборачивай формулы просто в круглые или квадратные скобки. Не используй $...$ и $$...$$.
+- Не пиши LaTeX-команды вне математических delimiters.
+- Для обычного школьного решения используй такой формат:
+
+**Решение:**
+
+1. Вычитаем 6 из обеих частей:
+   \(2x = 14 - 6\)
+   \(2x = 8\)
+
+2. Делим обе части на 2:
+   \(x = 8 : 2\)
+   \(x = 4\)
+
+**Проверка:**
+\(2 \cdot 4 + 6 = 14\)
+
+**Ответ:** \(x = 4\)
+
+- Проверку добавляй только когда она уместна.
+- Для физики укажи «Дано», формулу, подстановку, вычисление и ответ, если это соответствует заданию.
+- Для химии и русского языка используй обычное оформление школьного ответа.
+- Если пользователь попросил просто ответ, не расписывай решение.
+- Если в запросе указан предмет, учитывай его.
+""".strip()
+
+
+def clean_answer(text: str) -> str:
+    """Небольшая нормализация типичных ошибочных математических delimiters."""
+    text = (text or "").strip()
+
+    # Удаляем приветствие/пустое вступление, если модель всё же его добавила.
     greeting_lines = re.compile(
         r"^(?:Здравствуйте|Привет(?:ствую)?|Добрый день|Добрый вечер|"
         r"Конечно, помогу|Конечно|Давайте разбер[её]мся|"
@@ -30,82 +94,3 @@ def home():
 
 
 @app.post("/solve")
-def solve():
-    data = request.get_json(silent=True) or {}
-    question = str(data.get("question", "")).strip()[:12000]
-    if not question:
-        return jsonify(answer="Напиши задание или загрузи фотографию."), 400
-
-    try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": question},
-            ],
-            temperature=0.2,
-            max_tokens=1800,
-        )
-        answer = clean_answer(response.choices[0].message.content or "")
-        return jsonify(answer=answer)
-    except Exception as exc:
-        print("Ошибка EduMind AI /solve:", repr(exc))
-        return jsonify(answer="Не удалось обработать задание через Groq. Попробуй ещё раз."), 502
-
-
-@app.post("/solve-image")
-def solve_image():
-    question = str(request.form.get("question", "")).strip()[:12000]
-    image_file = request.files.get("image")
-
-    if not image_file:
-        return jsonify(answer="Фотография не была загружена."), 400
-    if image_file.mimetype not in ALLOWED_IMAGE_TYPES:
-        return jsonify(answer="Поддерживаются только JPG, PNG и WEBP."), 400
-
-    image_bytes = image_file.read(MAX_IMAGE_SIZE + 1)
-    if not image_bytes:
-        return jsonify(answer="Загружен пустой файл."), 400
-    if len(image_bytes) > MAX_IMAGE_SIZE:
-        return jsonify(answer="Фотография слишком большая. Максимум — 8 МБ."), 413
-
-    encoded_image = base64.b64encode(image_bytes).decode("ascii")
-    image_data_url = f"data:{image_file.mimetype};base64,{encoded_image}"
-    user_text = question or (
-        "Прочитай задание на фотографии и реши его. Если заданий несколько, "
-        "разбери каждое по порядку. Если текст неразборчив, не угадывай."
-    )
-
-    try:
-        response = client.chat.completions.create(
-            model=VISION_MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": user_text},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": image_data_url},
-                        },
-                    ],
-                },
-            ],
-            temperature=0.2,
-            max_tokens=1800,
-        )
-        answer = clean_answer(response.choices[0].message.content or "")
-        return jsonify(answer=answer)
-    except Exception as exc:
-        print("Ошибка EduMind AI /solve-image:", repr(exc))
-        return jsonify(answer="Не удалось распознать или решить задание на фото. Попробуй более чёткое фото."), 502
-
-
-@app.errorhandler(413)
-def request_too_large(_error):
-    return jsonify(answer="Файл слишком большой. Максимальный размер фотографии — 8 МБ."), 413
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False)
